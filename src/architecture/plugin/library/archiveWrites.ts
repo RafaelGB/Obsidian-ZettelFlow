@@ -4,7 +4,7 @@ import { FileService } from "architecture/plugin/services/FileService";
 import { FrontmatterService } from "architecture/plugin/services/FrontmatterService";
 import { currentWriteBatch, withWriteBatch } from "architecture/plugin/writes/recordVaultWrite";
 import { BOOK_LINK_KEY } from "application/library/bookNote";
-import { archiveTarget, bookLinkResolver, normalizeArchiveRecords, relinkBook, returnTarget, type ArchiveRecord, type ArchiveRecords } from "application/library/archive";
+import { ARCHIVE_DEFAULT, archiveTarget, bookLinkResolver, isArchived, normalizeArchiveRecords, relinkBook, returnTarget, type ArchiveRecord, type ArchiveRecords } from "application/library/archive";
 import type { ShelfItem } from "application/library/shelf";
 
 /**
@@ -142,11 +142,24 @@ export async function archiveItem(item: ShelfItem, archive: string, port: Archiv
     return { batch, to };
 }
 
-/** Take an item back to its shelf (FR-20): `null` when it has nowhere to go (an article, articles off). */
-export async function returnItem(item: ShelfItem, articles: string, port: ArchivePort, host: ArchiveHost): Promise<ArchiveMove | null> {
+/**
+ * Take an item back to its shelf (FR-20): its `archived` mark taken away (#909), and — when its file lies
+ * in the archive folder, `archive` as the setting holds it — the file moved back where it came from, in
+ * one batch. `null` when it has nowhere to go (an article in the folder, articles off).
+ */
+export async function returnItem(item: ShelfItem, articles: string, port: ArchivePort, host: ArchiveHost, archive = ARCHIVE_DEFAULT): Promise<ArchiveMove | null> {
     const from = item.file;
     const file = from ? port.file(from) : null;
     if (!from || !file) throw new Error(`[Library] cannot return ${item.id}`);
+    if (!isArchived(from, archive)) {
+        // It never moved: only its mark goes.
+        let kept: string | undefined;
+        await withWriteBatch({ kind: "manual", ref: "library-archive", label: from }, async () => {
+            kept = currentWriteBatch();
+            await port.mark(item, false);
+        });
+        return { batch: kept, to: from };
+    }
     const record = normalizeArchiveRecords(host.settings.libraryArchive)[from];
     const to = returnTarget(from, item.kind, record, { articles, folderExists: (folder) => port.folderExists(folder), exists: (path) => port.exists(path) });
     if (!to) return null;
@@ -155,6 +168,7 @@ export async function returnItem(item: ShelfItem, articles: string, port: Archiv
         batch = currentWriteBatch();
         await ensureFolder(port, to.includes("/") ? to.slice(0, to.lastIndexOf("/")) : "");
         await moveWithNote(port, item, file, to);
+        await port.mark({ ...item, file: to, ...(item.kind === "article" ? { note: to } : {}) }, false);
     });
     await saveRecords(host, (records) => {
         delete records[from];

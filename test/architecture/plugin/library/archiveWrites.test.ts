@@ -100,6 +100,33 @@ describe("archiving marks it, and moving is an option (#909)", () => {
         expect(marks[0].batch).toBe(out.batch);
         expect(h.settings.libraryArchive).toEqual({});
     });
+
+    it("with a folder, marks it and moves it there, in the same batch (AC-3)", async () => {
+        const { port, log, marks } = fakeVault(["Philosophy/x.pdf"]);
+        const out = await archiveItem(book("Philosophy/x.pdf"), "Library archive", port, host());
+        expect(log.map((entry) => entry.op)).toEqual(["folder", "move"]);
+        expect(marks.map((m) => [m.file, m.archived])).toEqual([["Library archive/x.pdf", true]]);
+        expect(marks[0].batch).toBe(out.batch);
+    });
+
+    it("on return, takes the mark away and leaves the file where it is when it never moved (AC-4)", async () => {
+        const { port, log, marks } = fakeVault(["Philosophy/x.pdf"], ["Philosophy"]);
+        const out = await returnItem(book("Philosophy/x.pdf"), "Clippings", port, host(), "Library archive");
+        expect(out?.to).toBe("Philosophy/x.pdf");
+        expect(log).toEqual([]);
+        expect(marks.map((m) => [m.file, m.archived])).toEqual([["Philosophy/x.pdf", false]]);
+        expect(marks[0].batch).toBe(out?.batch);
+    });
+
+    it("on return from the folder, moves it back and takes the mark away, in one batch (AC-4)", async () => {
+        const { port, log, marks } = fakeVault(["Library archive/x.pdf"], ["Library archive", "Philosophy"]);
+        const h = host({ "Library archive/x.pdf": { from: "Philosophy/x.pdf", at: 1 } });
+        const out = await returnItem(book("Library archive/x.pdf"), "Clippings", port, h, "Library archive");
+        expect(out?.to).toBe("Philosophy/x.pdf");
+        expect(log.map((entry) => entry.op)).toEqual(["move"]);
+        expect(marks.map((m) => [m.file, m.archived])).toEqual([["Philosophy/x.pdf", false]]);
+        expect(marks[0].batch).toBe(log[0].batch);
+    });
 });
 
 describe("returning a book (#865 FR-20, AC-5, AC-6, AC-14)", () => {

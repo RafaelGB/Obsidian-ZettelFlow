@@ -188,29 +188,47 @@ waits in a drawer until you take it back.
   below it, in the same view, into index cards — the title, who wrote it (or the site), the format,
   the day it was archived and the folder it was in. The drawer has its own search and chips to switch
   drawers; **Close the drawer** (or click it again) pushes it back.
-- **Return to shelf** moves the file back where it came from — the vault root if that folder is gone,
-  a free name if its own is taken; an article goes back inside the articles folder, so it is an
-  article on the shelf again. **Open** reads it in the Reader straight from the archive; it stays
-  archived.
+- **Return to shelf** takes the `archived` mark away; a file in the archive folder moves back where it
+  came from — the vault root if that folder is gone, a free name if its own is taken; an article goes
+  back inside the articles folder, so it is an article on the shelf again. **Open** reads it in the
+  Reader straight from the archive; it stays archived.
 - **A search** that finds something put away says so under the bar — *1 more in the archive* —
   with **Look in the archive**, which opens that drawer with your search in it.
 
-**What archiving does.** It **moves the file** into the archive folder — one recorded write, taken
-back by **Undo** or in *What ZettelFlow changed* — and never changes it. The book's note stays where it
-is and keeps pointing at the book: with *Automatically update internal links* off, Obsidian asks
-whether to update the links — and whatever you answer, if the note's `book` link no longer names where
-the book is, ZettelFlow rewrites that one property in the same write. Your place,
-bookmarks, layers, highlights and shelves follow the file there and back. Anything you drop into the
-archive folder by hand is archived too; its card says it does not know where it came from.
+**What archiving does.** It **marks it** `archived: true` — on the book's note (made in the Book notes
+folder when the book has none yet), or in an article's own frontmatter — and, if you choose, **moves
+the file** into the archive folder. Either way it is one recorded write, taken back by **Undo** or in
+*What ZettelFlow changed*, and the file itself is never changed. Archived is not a status: a finished
+book stays finished in the archive. Because it is an ordinary property, a note you mark
+`archived: true` yourself — in the Properties panel, or from a Base — is archived too, without moving.
 
-**The archive folder** is set in **Settings → Reading → Archive folder** — `Library archive` until you
-choose. It must be a folder of its own: it cannot be, sit inside, or hold the Book notes, Articles or
-Dictionaries folder, and those refuse the archive's folder the same way; the field says why while you
-type and keeps the last valid folder. **Empty turns the archive off**: no cabinet, no *Archive* in
-any menu, and what is in the old folder is an ordinary folder again. Change the folder while things
-are archived and the row offers, in place, to **move them** to the new one or **leave them** — books
-and papers left behind go back on the shelves; articles stay there as ordinary notes, outside the
-Library. Where each archived thing came from is kept in the plugin's settings (`libraryArchive`).
+![Archiving without moving: in the Reading settings the switch Move archived files to a folder is off and the Archive folder row is hidden; below, the same book archived two ways — off, the file stays in Philosophy/ and its note says archived: true; on, the file moves into Library archive/ and comes back on Return to shelf](../resources/library/archive-in-place.svg)
+
+**Move archived files to a folder** (**Settings → Reading**) chooses which:
+
+- **Off** — the file **stays exactly where it is**: a library you keep in folders by subject
+  (`Philosophy/`, `Sociology/`…) stays whole. The line under the cabinet says where it still is —
+  *Archived “…”. Still in Philosophy/.*
+- **On** — the file is also moved into the archive folder, and *Return to shelf* moves it back. The
+  book's note stays where it is and keeps pointing at the book: with *Automatically update internal
+  links* off, Obsidian asks whether to update the links — and whatever you answer, if the note's
+  `book` link no longer names where the book is, ZettelFlow rewrites that one property in the same
+  write. Your place, bookmarks, layers, highlights and shelves follow the file there and back.
+
+It reads **on** until you choose — off only if you had emptied the archive folder before, which used
+to turn the archive off; now the archive is always there. Turn it **on** while things are archived
+where they are and the row offers, in place, to **move them** into the folder or **leave them** where
+they are, still archived; turning it **off** moves nothing. Anything that lies in the archive folder is
+archived, whether the switch is on or off — dropped there by hand too; its card says it does not know
+where it came from.
+
+**The archive folder** (shown while the switch is on) is `Library archive` until you choose; empty, it
+is `Library archive` again. It must be a folder of its own: it cannot be, sit inside, or hold the Book
+notes, Articles or Dictionaries folder, and those refuse the archive's folder the same way; the field
+says why while you type and keeps the last valid folder. Change the folder while things are in it
+and the row offers, in place, to **move them** to the new one or **leave them** — books and papers
+left behind without the mark go back on the shelves; articles stay there as ordinary notes, outside
+the Library. Where each moved thing came from is kept in the plugin's settings (`libraryArchive`).
 
 ## A source in detail
 

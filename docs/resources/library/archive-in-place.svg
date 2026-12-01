@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="760" viewBox="0 0 1200 760" role="img" aria-label="Archiving without moving: in Settings, Reading, the switch Move archived files to a folder is off and the Archive folder row is hidden. Below, the same book archived two ways. Off: the file stays in Philosophy, its note gains archived: true, and the line under the cabinet says Archived The Critique of Pure Reason. Still in Philosophy. On: the file is moved into Library archive and moved back when you return it.">
+<defs>
+<filter id="shadow" x="-20%" y="-20%" width="140%" height="160%"><feDropShadow dx="0" dy="3" stdDeviation="3" flood-color="#000" flood-opacity="0.45"/></filter>
+<linearGradient id="cover" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#5b6f8f"/><stop offset="1" stop-color="#3c4a63"/></linearGradient>
+<linearGradient id="cab" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#5a4a39"/><stop offset="1" stop-color="#3d3227"/></linearGradient>
+</defs>
+<rect x="0" y="0" width="1200" height="760" fill="#141416"/>
+<rect x="30" y="20" width="1140" height="720" rx="12" fill="#18181b" stroke="#3a3a3a" stroke-width="1.5"/>
+<circle cx="52" cy="40" r="5.5" fill="#fb464c"/>
+<circle cx="70" cy="40" r="5.5" fill="#e9973f"/>
+<circle cx="88" cy="40" r="5.5" fill="#44cf6e"/>
+<text x="600" y="45" fill="#5f6168" font-family="sans-serif" font-size="12.5" text-anchor="middle">Settings — ZettelFlow · Reading</text>
+
+<!-- The settings rows -->
+<g font-family="sans-serif">
+<rect x="70" y="72" width="1060" height="196" rx="10" fill="#1f1f23" stroke="#2c2c31"/>
+<text x="96" y="106" fill="#dadada" font-size="15">Articles folder</text>
+<text x="96" y="127" fill="#8b8b92" font-size="12.5">Notes in this folder whose source is a web address are on the shelf as articles.</text>
+<rect x="870" y="92" width="234" height="32" rx="6" fill="#26262b" stroke="#3a3a40"/>
+<text x="884" y="113" fill="#cfcfd4" font-size="13">Clippings</text>
+<line x1="96" y1="148" x2="1104" y2="148" stroke="#2c2c31"/>
+<text x="96" y="182" fill="#dadada" font-size="15">Move archived files to a folder</text>
+<text x="96" y="204" fill="#8b8b92" font-size="12.5">On, what you archive is also moved into the archive folder, and moved back when you return it.</text>
+<text x="96" y="223" fill="#8b8b92" font-size="12.5">Off, it stays where it is: only its note says <tspan fill="#c7b8f5" font-family="monospace">archived: true</tspan>.</text>
+<rect x="1056" y="176" width="48" height="26" rx="13" fill="#3a3a40"/>
+<circle cx="1070" cy="189" r="10" fill="#d6d6db"/>
+<text x="96" y="252" fill="#6b6b72" font-size="12" font-style="italic">Archive folder — shown only while the switch is on.</text>
+</g>
+
+<!-- Off: archived where it is -->
+<g font-family="sans-serif">
+<rect x="70" y="296" width="516" height="420" rx="10" fill="#1c1c20" stroke="#2c2c31"/>
+<text x="96" y="330" fill="#dadada" font-size="16" font-weight="600">Off — archived where it is</text>
+<text x="96" y="364" fill="#8b8b92" font-size="12.5">File explorer</text>
+<g font-size="13.5" fill="#cfcfd4">
+<text x="96" y="392">▾ Philosophy</text>
+<text x="124" y="418">The Critique of Pure Reason.epub</text>
+<text x="124" y="442">Being and Time.epub</text>
+<text x="96" y="468">▸ Sociology</text>
+</g>
+<rect x="114" y="402" width="296" height="24" rx="4" fill="none" stroke="#7f6df2" stroke-width="1.5"/>
+<text x="96" y="512" fill="#8b8b92" font-size="12.5">Its note</text>
+<rect x="96" y="522" width="464" height="92" rx="6" fill="#141416" stroke="#2c2c31"/>
+<g font-family="monospace" font-size="13" fill="#b9b9c0">
+<text x="114" y="548">book: "[[Philosophy/The Critique of Pure Reason.epub]]"</text>
+<text x="114" y="572">status: "finished"</text>
+<text x="114" y="596" fill="#c7b8f5">archived: true</text>
+</g>
+<rect x="96" y="636" width="464" height="52" rx="8" fill="url(#cab)" filter="url(#shadow)"/>
+<text x="116" y="667" fill="#efe6da" font-size="13">Archived “The Critique of Pure Reason”. Still in Philosophy/.</text>
+</g>
+
+<!-- On: moved into the folder -->
+<g font-family="sans-serif">
+<rect x="614" y="296" width="516" height="420" rx="10" fill="#1c1c20" stroke="#2c2c31"/>
+<text x="640" y="330" fill="#dadada" font-size="16" font-weight="600">On — moved into the archive folder</text>
+<text x="640" y="364" fill="#8b8b92" font-size="12.5">File explorer</text>
+<g font-size="13.5" fill="#cfcfd4">
+<text x="640" y="392">▾ Philosophy</text>
+<text x="668" y="418">Being and Time.epub</text>
+<text x="640" y="444">▾ Library archive</text>
+<text x="668" y="470">The Critique of Pure Reason.epub</text>
+</g>
+<rect x="658" y="454" width="296" height="24" rx="4" fill="none" stroke="#7f6df2" stroke-width="1.5"/>
+<path d="M 980 412 C 1040 420, 1040 452, 976 464" fill="none" stroke="#7f6df2" stroke-width="2" stroke-dasharray="5 4"/>
+<path d="M 976 464 l 10 -2 l -5 -8 z" fill="#7f6df2"/>
+<text x="640" y="512" fill="#8b8b92" font-size="12.5">Its note</text>
+<rect x="640" y="522" width="464" height="92" rx="6" fill="#141416" stroke="#2c2c31"/>
+<g font-family="monospace" font-size="13" fill="#b9b9c0">
+<text x="658" y="548">book: "[[Library archive/The Critique of…]]"</text>
+<text x="658" y="572">status: "finished"</text>
+<text x="658" y="596" fill="#c7b8f5">archived: true</text>
+</g>
+<rect x="640" y="636" width="464" height="52" rx="8" fill="url(#cab)" filter="url(#shadow)"/>
+<text x="660" y="667" fill="#efe6da" font-size="13">Return to shelf → back in Philosophy/, archived: gone.</text>
+</g>
+</svg>

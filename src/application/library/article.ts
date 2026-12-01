@@ -99,6 +99,7 @@ export function articleFields(frontmatter: unknown): ArticleFields {
     if (base.tags) details.tags = base.tags;
     if (isBookStatus(fm.status)) details.status = fm.status;
     if (base.collections) details.collections = base.collections;
+    if (base.archived) details.archived = true;
     const out: ArticleFields = { details };
     const source = webSource(fm.source);
     const host = source ? hostOf(source) : undefined;

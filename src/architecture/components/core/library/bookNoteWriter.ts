@@ -88,8 +88,8 @@ export async function editBookNote(file: TFile, change: BookChange): Promise<Boo
     return { file, batch };
 }
 
-/** What may be written into an article's own frontmatter (#744 FR-4): where it stands for you, and its collections. */
-export const ARTICLE_KEYS = ["status", "collections"] as const;
+/** What may be written into an article's own frontmatter (#744 FR-4): where it stands for you, its collections, and whether it is archived (#909). */
+export const ARTICLE_KEYS = ["status", "collections", "archived"] as const;
 
 /**
  * A change to an article (#744 FR-4, AC-5): a clipping is its own note, so its status and its

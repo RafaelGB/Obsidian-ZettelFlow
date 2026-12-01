@@ -19,6 +19,28 @@ export function archiveFolderOf(raw: unknown): string {
     return raw === undefined ? ARCHIVE_DEFAULT : articlesFolder(raw);
 }
 
+/** What the archive reads of the settings. */
+export interface ArchiveSettings {
+    libraryArchiveFolder?: string;
+    libraryArchiveMove?: boolean;
+}
+
+/**
+ * Whether archiving also moves the file (#909): the toggle once you set it; before, on — unless the
+ * folder was emptied, which turned the archive off (#865) and now means *mark only*. Nothing changes
+ * at an upgrade.
+ */
+export function archiveMoves(settings: ArchiveSettings | undefined): boolean {
+    if (typeof settings?.libraryArchiveMove === "boolean") return settings.libraryArchiveMove;
+    return archiveFolderOf(settings?.libraryArchiveFolder) !== "";
+}
+
+/** Where archiving moves a file (#909): the folder while moving is on — the default when it is empty — else `""`. */
+export function archiveMovesTo(settings: ArchiveSettings | undefined): string {
+    if (!archiveMoves(settings)) return "";
+    return archiveFolderOf(settings?.libraryArchiveFolder) || ARCHIVE_DEFAULT;
+}
+
 /** The Library's folders, each of which must be its own (FR-3, FR-4). */
 export type LibraryFolder = "bookNotes" | "articles" | "dictionaries" | "archive";
 export const LIBRARY_FOLDERS: readonly LibraryFolder[] = ["bookNotes", "articles", "dictionaries", "archive"];
@@ -59,11 +81,14 @@ export function archivable(item: Pick<ShelfItem, "kind" | "file">): boolean {
     return item.kind !== "path" && !!item.file;
 }
 
-/** The shelf and the cabinet (FR-13): what lies in the archive folder is in the cabinet, by path alone. */
-export function splitArchived<T extends Pick<ShelfItem, "file">>(items: readonly T[], archive: string): { shelf: T[]; archived: T[] } {
+/**
+ * The shelf and the cabinet (FR-13): what its note marks `archived: true` (#909), wherever its file is,
+ * and what lies in the archive folder.
+ */
+export function splitArchived<T extends Pick<ShelfItem, "file" | "details">>(items: readonly T[], archive: string): { shelf: T[]; archived: T[] } {
     const shelf: T[] = [];
     const archived: T[] = [];
-    for (const item of items) (isArchived(item.file, archive) ? archived : shelf).push(item);
+    for (const item of items) (item.details?.archived === true || isArchived(item.file, archive) ? archived : shelf).push(item);
     return { shelf, archived };
 }
 

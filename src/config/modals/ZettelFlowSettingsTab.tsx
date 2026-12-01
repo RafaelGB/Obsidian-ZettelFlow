@@ -145,7 +145,10 @@ export class ZettelFlowSettingsTab extends PluginSettingTab {
                 () => {
                     this.refreshLibraries();
                     this.archivePointer?.();
-                }
+                },
+                undefined,
+                // Moving archived files on or off (#909): the folder row shows or hides in place.
+                () => this.changedInPlace()
             ),
             // Look up and Translate (#766): your dictionaries folder, what is in it, the target language.
             dictionariesSettingsGroup(plugin, { onFolder: () => this.dictionariesPointer?.() }),

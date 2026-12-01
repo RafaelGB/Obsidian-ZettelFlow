@@ -23,7 +23,7 @@ export const BOOK_STATUSES = ["to-read", "reading", "finished"] as const;
 export type BookStatus = (typeof BOOK_STATUSES)[number];
 
 /** The fields a book's note carries, in the order they are written. */
-export const BOOK_FIELDS = ["title", "author", "series", "publisher", "year", "language", "isbn", "citekey", "tags", "status", "collections"] as const;
+export const BOOK_FIELDS = ["title", "author", "series", "publisher", "year", "language", "isbn", "citekey", "tags", "status", "collections", "archived"] as const;
 export type BookField = (typeof BOOK_FIELDS)[number];
 
 /** The fields the Details section edits as text, in the order it shows them. */
@@ -44,6 +44,8 @@ export interface BookDetails {
     tags?: string[];
     status?: BookStatus;
     collections?: string[];
+    /** Put away in the archive (#909): `archived: true`, by the Library or by hand. Apart from the status. */
+    archived?: boolean;
 }
 
 /** A book's note, found: where it is, the book it links to, and what it says. */
@@ -116,6 +118,7 @@ export function readBookNote(frontmatter: unknown): BookDetails {
     if (isBookStatus(fm.status)) out.status = fm.status;
     const collections = list(fm.collections);
     if (collections) out.collections = collections;
+    if (fm.archived === true) out.archived = true;
     return out;
 }
 
@@ -194,7 +197,7 @@ export function bookNoteFields(sourcePath: string, declared: DeclaredMetadata, c
     return out;
 }
 
-const yamlScalar = (value: unknown): string => (typeof value === "number" ? String(value) : JSON.stringify(String(value)));
+const yamlScalar = (value: unknown): string => (typeof value === "number" || typeof value === "boolean" ? String(value) : JSON.stringify(String(value)));
 
 /** The note itself: a frontmatter block, nothing else. Strings double-quoted, lists as lists. */
 export function bookNoteMarkdown(fields: Record<string, unknown>): string {

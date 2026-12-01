@@ -3,6 +3,8 @@ import {
     ARCHIVE_DEFAULT,
     archivable,
     archiveFolderOf,
+    archiveMoves,
+    archiveMovesTo,
     archiveTarget,
     bookLinkResolver,
     archivedMatches,
@@ -26,6 +28,22 @@ describe("the archive folder (#865 FR-1, FR-2)", () => {
         expect(archiveFolderOf(undefined)).toBe(ARCHIVE_DEFAULT);
         expect(archiveFolderOf("")).toBe("");
         expect(archiveFolderOf(" /Put away/ ")).toBe("Put away");
+    });
+});
+
+describe("moving archived files is an option (#909 AC-8, AC-9)", () => {
+    it("reads on for a folder set or never touched, off for one emptied, and the toggle once set", () => {
+        expect(archiveMoves({})).toBe(true);
+        expect(archiveMoves({ libraryArchiveFolder: "Put away" })).toBe(true);
+        expect(archiveMoves({ libraryArchiveFolder: "" })).toBe(false);
+        expect(archiveMoves({ libraryArchiveFolder: "Put away", libraryArchiveMove: false })).toBe(false);
+        expect(archiveMoves({ libraryArchiveFolder: "", libraryArchiveMove: true })).toBe(true);
+    });
+    it("moves into the folder while on — the default one when it was emptied — and nowhere while off", () => {
+        expect(archiveMovesTo({})).toBe(ARCHIVE_DEFAULT);
+        expect(archiveMovesTo({ libraryArchiveFolder: "Put away" })).toBe("Put away");
+        expect(archiveMovesTo({ libraryArchiveFolder: "", libraryArchiveMove: true })).toBe(ARCHIVE_DEFAULT);
+        expect(archiveMovesTo({ libraryArchiveFolder: "Put away", libraryArchiveMove: false })).toBe("");
     });
 });
 
@@ -56,6 +74,12 @@ describe("the shelf and the cabinet (#865 FR-7, FR-12, FR-13)", () => {
     });
     it("archives nothing while off", () => {
         expect(splitArchived(items, "").archived).toEqual([]);
+    });
+    it("archives what its note marks archived, wherever its file is (#909 AC-5)", () => {
+        const marked = [item({ file: "Philosophy/a.epub", details: { archived: true } }), item({ file: "Philosophy/b.epub", details: {} })];
+        const { shelf, archived } = splitArchived(marked, "Library archive");
+        expect(archived.map((i) => i.id)).toEqual(["Philosophy/a.epub"]);
+        expect(shelf.map((i) => i.id)).toEqual(["Philosophy/b.epub"]);
     });
     it("never archives a saved path", () => {
         expect(archivable(items[2])).toBe(false);

@@ -505,8 +505,13 @@ export const BUDGETS = {
         // with the Community (CameraPan, its implementation gone from communityPan), the empty-and-rebuild
         // switch replaced by travel() rather than kept beside it, the whole-mode fade deleted, and the flight
         // is the Reader's fly(). No new string, no dependency. 3,200.4 KB; measure plus 2 KB.
-        limit: 3_203,
-        measured: "3,200.4 KB",
+        // 3,203 → 3,207 (#909): archiving marks `archived: true` and moving the file is a choice — +2.4 KB: the
+        // mark through the shelves' own note writer, the switch, the "archived where they are" offer and its
+        // strings in two languages. Subtracted first: the offer is #865's, generalised rather than copied; the
+        // note is made by applyShelfWrites, not a second writer; the "archive is off" gates are gone. No
+        // dependency. 3,204.6 KB (#910 and 3.8.5 brought main to 3,202.2 KB); measure plus 2 KB.
+        limit: 3_207,
+        measured: "3,204.6 KB",
         because:
             "the graph engine replaced three.js and 3d-force-graph — 1 MB, 31 % of the plugin (3,251 KB before #693) — with its own WebGL2 renderer; this ceiling is what fails the build if a WebGL library comes back",
     },

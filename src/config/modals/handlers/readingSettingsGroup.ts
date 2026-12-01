@@ -10,9 +10,9 @@ import { DEFAULT_DICTIONARIES_FOLDER, dictionarySettings, translateChoices, type
 import { DEFAULT_SETTINGS } from "config/typing";
 import { addFolderField } from "./folderField";
 import type { ShelfItem } from "application/library/shelf";
-import { ARCHIVE_DEFAULT, archiveFolderOf, leaveOffer } from "application/library/archive";
-import { articlesFolder } from "application/library/article";
-import { gatherArchived } from "architecture/components/core/library/libraryShelf";
+import { ARCHIVE_DEFAULT, archiveFolderOf, archiveMoves, archiveMovesTo, leaveOffer } from "application/library/archive";
+import { articlesFolder, inFolder } from "application/library/article";
+import { gatherArchived, gatherShelf } from "architecture/components/core/library/libraryShelf";
 import { folderClashText } from "architecture/components/core/library/libraryFolders";
 import { forgetArchive, moveArchive, realArchivePort } from "architecture/plugin/library/archiveWrites";
 import { normalizeReaderPrefs } from "architecture/components/core/reader/readerPrefs";
@@ -46,6 +46,8 @@ export const ARTICLES_FOLDER_DEFAULT = DEFAULT_SETTINGS.articlesFolder ?? "Clipp
 /** What the archive's row needs of the vault (#865 FR-5): what lies in a folder, and the two answers. */
 export interface ArchiveSettingsDeps {
     archivedIn(folder: string): ShelfItem[];
+    /** What is marked archived and lies outside the folder (#909): archived where it is. */
+    markedOutside(folder: string): ShelfItem[];
     move(items: readonly ShelfItem[], to: string): Promise<void>;
     forget(items: readonly ShelfItem[]): Promise<void>;
 }
@@ -59,17 +61,58 @@ const realArchiveDeps = (plugin: Pick<ZettelFlow, "settings" | "saveSettings">):
             return [];
         }
     },
+    markedOutside: (folder) => {
+        try {
+            return gatherShelf(ObsidianApi.globalApp(), plugin).archived.filter((item) => !inFolder(item.file ?? "", folder));
+        } catch (error) {
+            log.debug(`[Library] the archive could not be read: ${String(error)}`);
+            return [];
+        }
+    },
     move: async (items, to) => {
         await moveArchive(items, to, realArchivePort, plugin);
     },
     forget: (items) => forgetArchive(items.flatMap((item) => (item.file ? [item.file] : [])), plugin),
 });
 
+/** What the offer asks about, and what *Leave them* does and says. */
+interface OfferWords {
+    lead: (counts: string) => string;
+    notes: (sources: number, articles: number) => string[];
+    leave: () => Promise<void>;
+    left: string;
+}
+
 /**
  * The archive folder changed while things were in the old one (#865 FR-5): say what is there — books
  * and papers, and articles, apart — what *Leave them* means for each, and offer both answers inline.
  */
 function drawArchiveOffer(host: HTMLElement, old: string, to: string, items: readonly ShelfItem[], deps: ArchiveSettingsDeps): void {
+    drawOffer(host, to, items, deps, {
+        lead: (counts) => t("settings_archive_offer_lead", old, counts),
+        notes: (sources, articles) => [
+            ...(sources > 0 ? [t("settings_archive_offer_leave_sources")] : []),
+            ...(articles > 0 ? [t("settings_archive_offer_leave_articles", old)] : []),
+        ],
+        leave: () => deps.forget(items),
+        left: t("settings_archive_offer_left", old),
+    });
+}
+
+/**
+ * Moving turned on while things are archived where they are (#909 AC-10): the same offer — move them
+ * into the folder, or leave them where they are, still archived. Leaving them writes nothing.
+ */
+function drawMarkedOffer(host: HTMLElement, to: string, items: readonly ShelfItem[], deps: ArchiveSettingsDeps): void {
+    drawOffer(host, to, items, deps, {
+        lead: (counts) => t("settings_archive_offer_marked", counts),
+        notes: () => [],
+        leave: async () => undefined,
+        left: t("settings_archive_offer_left_marked"),
+    });
+}
+
+function drawOffer(host: HTMLElement, to: string, items: readonly ShelfItem[], deps: ArchiveSettingsDeps, words: OfferWords): void {
     host.empty();
     const { sources, articles } = leaveOffer(items);
     if (sources + articles === 0 || !to) return;
@@ -78,9 +121,8 @@ function drawArchiveOffer(host: HTMLElement, old: string, to: string, items: rea
         ...(sources > 0 ? [tCount(sources, "settings_archive_offer_sources", String(sources))] : []),
         ...(articles > 0 ? [tCount(articles, "settings_archive_offer_articles", String(articles))] : []),
     ];
-    box.createDiv({ text: t("settings_archive_offer_lead", old, counts.join(" · ")) });
-    if (sources > 0) box.createDiv({ cls: c("settings-archive-offer-note"), text: t("settings_archive_offer_leave_sources") });
-    if (articles > 0) box.createDiv({ cls: c("settings-archive-offer-note"), text: t("settings_archive_offer_leave_articles", old) });
+    box.createDiv({ text: words.lead(counts.join(" · ")) });
+    for (const note of words.notes(sources, articles)) box.createDiv({ cls: c("settings-archive-offer-note"), text: note });
     const row = box.createDiv({ cls: c("settings-archive-offer-row") });
     const said = (text: string) => {
         host.empty();
@@ -105,9 +147,9 @@ function drawArchiveOffer(host: HTMLElement, old: string, to: string, items: rea
     });
     leave.addEventListener("click", () => {
         answered();
-        void deps
-            .forget(items)
-            .then(() => said(t("settings_archive_offer_left", old)))
+        void words
+            .leave()
+            .then(() => said(words.left))
             .catch((error: unknown) => {
                 log.error(`[Library] the archive's records could not be forgotten: ${String(error)}`);
                 said(t("settings_archive_offer_failed"));
@@ -136,7 +178,9 @@ export function readingSettingsGroup(
     bookViewChanged: () => void = articlesChanged,
     /** After the archive folder changes (#865): an open Library shows its cabinet, and the pointer follows. */
     archiveChanged: () => void = articlesChanged,
-    archiveDeps: ArchiveSettingsDeps = realArchiveDeps(plugin)
+    archiveDeps: ArchiveSettingsDeps = realArchiveDeps(plugin),
+    /** Shows or hides the rows that depend on a switch, in place (the tab's `refreshDomState`). */
+    refresh: () => void = () => undefined
 ): SettingDefinitionItem {
     const clash = (self: "bookNotes" | "articles" | "archive") => (value: string) => folderClashText(plugin.settings, self, value);
     const save = async (change: Partial<ReadingMotion>) => {
@@ -254,9 +298,31 @@ export function readingSettingsGroup(
                 },
             },
             {
+                // Moving is an option (#909): off, archiving only marks `archived: true` where it is.
+                name: t("settings_reading_archive_move_name"),
+                desc: t("settings_reading_archive_move_desc"),
+                render: (setting: Setting) => {
+                    const offer = rowContainer(setting, "settings-archive-offer");
+                    setting.addToggle((toggle) =>
+                        toggle.setValue(archiveMoves(plugin.settings)).onChange(async (value) => {
+                            plugin.settings.libraryArchiveMove = value;
+                            // On with an emptied folder: the default one, so there is somewhere to move to.
+                            if (value && !archiveFolderOf(plugin.settings.libraryArchiveFolder)) plugin.settings.libraryArchiveFolder = ARCHIVE_DEFAULT;
+                            refresh();
+                            await plugin.saveSettings();
+                            archiveChanged();
+                            const to = archiveMovesTo(plugin.settings);
+                            if (value) drawMarkedOffer(offer, to, archiveDeps.markedOutside(to), archiveDeps);
+                            else offer.empty();
+                        })
+                    );
+                },
+            },
+            {
                 // The archive (#865 FR-1–FR-5): its own folder, never one of the others nor around one.
                 name: t("settings_reading_archive_name"),
                 desc: t("settings_reading_archive_desc"),
+                visible: () => archiveMoves(plugin.settings),
                 render: (setting: Setting) => {
                     setting.settingEl.addClass(c("settings-folder-wide"), c("settings-archive-row"));
                     const offer = rowContainer(setting, "settings-archive-offer");
@@ -267,6 +333,8 @@ export function readingSettingsGroup(
                         accept: (value) => {
                             const old = read();
                             left = { old, items: archiveDeps.archivedIn(old) };
+                            // Shown only while moving is on (#909): it stays on, even with the folder emptied.
+                            plugin.settings.libraryArchiveMove = true;
                             plugin.settings.libraryArchiveFolder = articlesFolder(value);
                             return true;
                         },
@@ -277,7 +345,7 @@ export function readingSettingsGroup(
                         },
                         placeholder: ARCHIVE_DEFAULT,
                         check: clash("archive"),
-                        hint: (value) => (articlesFolder(value) ? null : t("settings_reading_archive_off")),
+                        hint: (value) => (articlesFolder(value) ? null : t("settings_reading_archive_off", ARCHIVE_DEFAULT)),
                     });
                     setting.addExtraButton((button) =>
                         button

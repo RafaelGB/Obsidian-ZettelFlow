@@ -48,7 +48,7 @@ const shelfItem = (file: string, kind: ShelfItem["kind"]): ShelfItem => ({ id: f
 function deps(archived: ShelfItem[] = []): ArchiveSettingsDeps & { moved: jest.Mock; forgot: jest.Mock } {
     const moved = jest.fn(async () => undefined);
     const forgot = jest.fn(async () => undefined);
-    return { archivedIn: () => archived, move: moved, forget: forgot, moved, forgot } as never;
+    return { archivedIn: () => archived, markedOutside: () => archived, move: moved, forget: forgot, moved, forgot } as never;
 }
 const archiveRow = (p: ReturnType<typeof plugin>, d = deps(), changed = jest.fn()) =>
     draw(byName(items(readingSettingsGroup(p as never, undefined, undefined, undefined, changed, d)), "Archive folder"));
@@ -68,13 +68,14 @@ describe("the Archive folder, where reading is set (#865 FR-1, FR-2)", () => {
         expect(p.settings.libraryArchiveFolder).toBe("Library archive");
     });
 
-    it("says the archive is off when emptied, and saves the empty choice (AC-10)", async () => {
+    it("says where archived files go when emptied, saves the empty choice, and keeps moving on (AC-10, #909 AC-9)", async () => {
         const p = plugin();
         const changed = jest.fn();
         const row = archiveRow(p, deps(), changed);
         await enter(row, "");
         expect(p.settings.libraryArchiveFolder).toBe("");
-        expect(message(row).text).toBe("The archive is off: nothing can be archived, and the cabinet is not in the Library.");
+        expect(p.settings.libraryArchiveMove).toBe(true);
+        expect(message(row).text).toBe("Empty: archived files go to Library archive/.");
         expect(changed).toHaveBeenCalledTimes(1);
     });
 });
@@ -166,5 +167,61 @@ describe("the archive in Folders ZettelFlow uses (#865 FR-6)", () => {
         expect(row.settingEl.oneByClass("settings-folder-path").text).toBe("Put away");
         row.extraButtons[0].click!();
         expect(go).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe("moving archived files is an option (#909 AC-8, AC-10)", () => {
+    type Toggled = Drawn & { toggles: { value: boolean; flip: (on?: boolean) => void }[] };
+    const group = (p: ReturnType<typeof plugin>, d = deps(), refresh = jest.fn()) => items(readingSettingsGroup(p as never, undefined, undefined, undefined, jest.fn(), d, refresh));
+    const toggleRow = (list: Item[]) => draw(byName(list, "Move archived files to a folder")) as Toggled;
+    const folderItem = (list: Item[]) => byName(list, "Archive folder") as Item & { visible?: () => boolean };
+
+    it("is on for a folder never touched, and the folder field shows only while it is on", async () => {
+        const p = plugin();
+        const refresh = jest.fn();
+        const list = group(p, deps(), refresh);
+        const row = toggleRow(list);
+        expect(row.toggles[0].value).toBe(true);
+        expect(folderItem(list).visible!()).toBe(true);
+        row.toggles[0].flip(false);
+        await flush();
+        expect(p.settings.libraryArchiveMove).toBe(false);
+        expect(folderItem(list).visible!()).toBe(false);
+        expect(refresh).toHaveBeenCalled();
+        expect(p.saveSettings).toHaveBeenCalled();
+        // The folder is kept: what lies in it is still archived.
+        expect(p.settings.libraryArchiveFolder).toBe("Library archive");
+    });
+
+    it("reads off where the folder was emptied (the archive turned off in #865)", () => {
+        expect(toggleRow(group(plugin({ libraryArchiveFolder: "" }))).toggles[0].value).toBe(false);
+    });
+
+    it("turned on, offers to move what is archived where it is — and the folder is the default when it was empty", async () => {
+        const p = plugin({ libraryArchiveFolder: "", libraryArchiveMove: false });
+        const d = deps([shelfItem("Philosophy/a.pdf", "paper")]);
+        const row = toggleRow(group(p, d));
+        row.toggles[0].flip(true);
+        await flush();
+        expect(p.settings.libraryArchiveMove).toBe(true);
+        expect(p.settings.libraryArchiveFolder).toBe("Library archive");
+        const offer = row.settingEl.oneByClass("settings-archive-offer");
+        expect(offer.textContent).toContain("Archived where they are: 1 book or paper.");
+        const [move, leave] = offer.findAll((el) => el.tag === "button");
+        expect(move.text).toBe("Move them to Library archive/");
+        expect(leave.text).toBe("Leave them");
+        move.click();
+        await flush();
+        expect(d.moved).toHaveBeenCalledWith([shelfItem("Philosophy/a.pdf", "paper")], "Library archive");
+    });
+
+    it("turned off, moves nothing and offers nothing", async () => {
+        const p = plugin();
+        const d = deps([shelfItem("Library archive/a.pdf", "paper")]);
+        const row = toggleRow(group(p, d));
+        row.toggles[0].flip(false);
+        await flush();
+        expect(d.moved).not.toHaveBeenCalled();
+        expect(row.settingEl.byClass("settings-archive-offer-box")).toHaveLength(0);
     });
 });

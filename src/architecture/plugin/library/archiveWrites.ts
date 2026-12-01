@@ -201,9 +201,10 @@ export async function moveArchive(items: readonly ShelfItem[], to: string, port:
         // What did move keeps its record, whatever stopped the rest.
         await saveRecords(host, (records) => {
             for (const move of moves) {
-                const record = known[move.from];
+                // Never moved before (archived where it was, #909): where it was is where it returns.
+                const record = known[move.from] ?? { from: move.from, at: Date.now() };
                 delete records[move.from];
-                if (record) records[move.to] = record;
+                records[move.to] = record;
             }
         });
     }

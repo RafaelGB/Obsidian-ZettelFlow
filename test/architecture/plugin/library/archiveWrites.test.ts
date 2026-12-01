@@ -161,6 +161,13 @@ describe("Move them and Leave them (#865 FR-5, AC-11)", () => {
         expect(h.settings.libraryArchive).toEqual({ "Put away/x.pdf": { from: "Books/x.pdf", at: 1 }, "Put away/a.md": { from: "Clippings/a.md", at: 2 } });
     });
 
+    it("moving what was archived where it was remembers where it was, so it returns there (#909 AC-10)", async () => {
+        const { port } = fakeVault(["Philosophy/a.pdf"], ["Philosophy"]);
+        const h = host();
+        await moveArchive([book("Philosophy/a.pdf")], "Library archive", port, h);
+        expect(h.settings.libraryArchive?.["Library archive/a.pdf"]?.from).toBe("Philosophy/a.pdf");
+    });
+
     it("leaving them writes no file and forgets their records", async () => {
         const h = host({ "Library archive/x.pdf": { from: "Books/x.pdf", at: 1 } });
         await forgetArchive(["Library archive/x.pdf"], h);

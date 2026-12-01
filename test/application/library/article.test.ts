@@ -69,6 +69,11 @@ describe("an article's fields (#744 FR-4)", () => {
         expect(articleFields({ source: "https://x.org", status: "someday" }).details.status).toBeUndefined();
     });
 
+    it("reads archived: true, so an archived article stays in the archive (#909, found walking it)", () => {
+        expect(articleFields({ source: "https://x.org", archived: true }).details.archived).toBe(true);
+        expect(articleFields({ source: "https://x.org" }).details.archived).toBeUndefined();
+    });
+
     it("is added when Web Clipper says it was created, else when the file came into the vault", () => {
         expect(dateOf("2025-03-04T10:15")).toBe(new Date(2025, 2, 4, 10, 15).getTime());
         expect(dateOf("4 March")).toBeUndefined();

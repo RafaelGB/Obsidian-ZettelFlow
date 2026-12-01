@@ -57,6 +57,12 @@ describe("the shelf and the cabinet (#865 FR-7, FR-12, FR-13)", () => {
     it("archives nothing while off", () => {
         expect(splitArchived(items, "").archived).toEqual([]);
     });
+    it("archives what its note marks archived, wherever its file is (#909 AC-5)", () => {
+        const marked = [item({ file: "Philosophy/a.epub", details: { archived: true } }), item({ file: "Philosophy/b.epub", details: {} })];
+        const { shelf, archived } = splitArchived(marked, "Library archive");
+        expect(archived.map((i) => i.id)).toEqual(["Philosophy/a.epub"]);
+        expect(shelf.map((i) => i.id)).toEqual(["Philosophy/b.epub"]);
+    });
     it("never archives a saved path", () => {
         expect(archivable(items[2])).toBe(false);
         expect(archivable(items[0])).toBe(true);

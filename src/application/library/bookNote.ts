@@ -44,6 +44,8 @@ export interface BookDetails {
     tags?: string[];
     status?: BookStatus;
     collections?: string[];
+    /** Put away in the archive (#909): `archived: true`, by the Library or by hand. Apart from the status. */
+    archived?: boolean;
 }
 
 /** A book's note, found: where it is, the book it links to, and what it says. */
@@ -116,6 +118,7 @@ export function readBookNote(frontmatter: unknown): BookDetails {
     if (isBookStatus(fm.status)) out.status = fm.status;
     const collections = list(fm.collections);
     if (collections) out.collections = collections;
+    if (fm.archived === true) out.archived = true;
     return out;
 }
 

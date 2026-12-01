@@ -59,11 +59,14 @@ export function archivable(item: Pick<ShelfItem, "kind" | "file">): boolean {
     return item.kind !== "path" && !!item.file;
 }
 
-/** The shelf and the cabinet (FR-13): what lies in the archive folder is in the cabinet, by path alone. */
-export function splitArchived<T extends Pick<ShelfItem, "file">>(items: readonly T[], archive: string): { shelf: T[]; archived: T[] } {
+/**
+ * The shelf and the cabinet (FR-13): what its note marks `archived: true` (#909), wherever its file is,
+ * and what lies in the archive folder.
+ */
+export function splitArchived<T extends Pick<ShelfItem, "file" | "details">>(items: readonly T[], archive: string): { shelf: T[]; archived: T[] } {
     const shelf: T[] = [];
     const archived: T[] = [];
-    for (const item of items) (isArchived(item.file, archive) ? archived : shelf).push(item);
+    for (const item of items) (item.details?.archived === true || isArchived(item.file, archive) ? archived : shelf).push(item);
     return { shelf, archived };
 }
 

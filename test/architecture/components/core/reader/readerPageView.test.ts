@@ -506,6 +506,57 @@ describe("the same Layout control, read for a printed page (#767 FR-6, FR-7, FR-
     });
 });
 
+describe("a Reader hidden behind another tab keeps its page (#910)", () => {
+    const observers: (() => void)[] = [];
+    let rect: typeof proto.getBoundingClientRect;
+    beforeEach(() => {
+        resetReaderWorkspace();
+        observers.length = 0;
+        g0.ResizeObserver = class {
+            constructor(cb: () => void) {
+                observers.push(cb);
+            }
+            observe(): void {}
+            disconnect(): void {}
+        };
+        // The reading is as large as the stage; a hidden tab has no size at all.
+        rect = proto.getBoundingClientRect;
+        proto.getBoundingClientRect = function (this: DomNode) {
+            if (this.classes.has(cls("reader"))) return { left: 0, top: 0, width: VIEW.width, height: VIEW.height };
+            return rect.call(this);
+        };
+    });
+    afterEach(() => {
+        proto.getBoundingClientRect = rect;
+        delete g0.ResizeObserver;
+        VIEW.width = 800;
+        VIEW.height = 600;
+    });
+    const resize = (width: number, height: number) => {
+        VIEW.width = width;
+        VIEW.height = height;
+        observers.forEach((fire) => fire());
+    };
+
+    it("is on the same page, at the same size, after another note was shown and it came back", async () => {
+        const { content, view, host } = await open(5);
+        resize(800, 600);
+        await flush();
+        expect(barLabel(content)).toBe("Page 6 / 8");
+        const width = slots(content)[0].cssProps["--zf-slot-w"];
+        // Another note in front: the Reader's tab is hidden, and the browser says 0 × 0.
+        resize(0, 0);
+        await flush();
+        // Back to the Reader.
+        resize(800, 600);
+        await flush();
+        expect((view as any).pageRun.page()).toBe(5);
+        expect(barLabel(content)).toBe("Page 6 / 8");
+        expect(slots(content)[0].cssProps["--zf-slot-w"]).toBe(width);
+        expect(host.settings.library?.[PATH]?.chapter ?? 5).toBe(5);
+    });
+});
+
 describe("a page turns, and is kept turned with the paper — never in it (#767 FR-9, FR-21, AC-4)", () => {
     beforeEach(() => resetReaderWorkspace());
 

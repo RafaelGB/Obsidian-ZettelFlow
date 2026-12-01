@@ -5788,6 +5788,9 @@ export class ReaderView extends ItemView {
         if (!root || !stage) return;
         const box = root.getBoundingClientRect();
         const next = { width: Math.round(box.width), height: Math.round(box.height) };
+        // A tab behind another note is hidden, not smaller (#910): laid out for no room at all, a paper
+        // lost its page — and coming back looked like a first measure, so it was never laid out again.
+        if (next.width === 0 || next.height === 0) return;
         if (next.width === this.shape.width && next.height === this.shape.height) return;
         const first = this.shape.width === 0 && this.shape.height === 0;
         this.shape = next;

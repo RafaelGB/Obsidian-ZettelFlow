@@ -139,6 +139,36 @@ describe("the chapter in pages (#753)", () => {
         expect(pager.current).toBe(2);
     });
 
+    it("keeps its page while its tab is hidden behind another note, and after it comes back (#910)", () => {
+        const g = globalThis as any;
+        const fired: ((entries: unknown[]) => void)[] = [];
+        g.ResizeObserver = class {
+            constructor(cb: (entries: unknown[]) => void) {
+                fired.push(cb);
+            }
+            observe(): void {}
+            disconnect(): void {}
+        };
+        try {
+            const { pager, page, size } = paged();
+            pager.goTo(6);
+            const strip = page.cssProps["--zf-strip-x"];
+            const resize = (width: number, height: number) => {
+                size.width = width;
+                size.height = height;
+                fired.forEach((cb) => cb([{ contentRect: { width, height } }]));
+            };
+            resize(0, 0);
+            expect(pager.current).toBe(6);
+            expect(page.cssProps["--zf-strip-x"]).toBe(strip);
+            resize(1000, 800);
+            expect(pager.current).toBe(6);
+            expect(page.cssProps["--zf-strip-x"]).toBe(strip);
+        } finally {
+            delete g.ResizeObserver;
+        }
+    });
+
     it("does nothing at all in Scroll", () => {
         const c = chapter();
         const pager = new ReaderPager(c.stage, c.page);

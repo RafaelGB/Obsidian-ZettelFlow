@@ -711,6 +711,8 @@ export class ReaderPager {
     private onResize(entries: ResizeObserverEntry[] | undefined): void {
         const rect = entries?.[0]?.contentRect;
         const next = rect ? { width: rect.width, height: rect.height } : null;
+        // A tab behind another note is hidden, not smaller (#910): its pages stay laid out as they were.
+        if (next && (next.width === 0 || next.height === 0)) return;
         // Against the size the pages were laid out for, not the observer's last word.
         const laid = this.size;
         const changed = !laid || !next || Math.round(next.width) !== Math.round(laid.width) || Math.round(next.height) !== Math.round(laid.height);

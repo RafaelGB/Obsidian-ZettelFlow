@@ -19,6 +19,28 @@ export function archiveFolderOf(raw: unknown): string {
     return raw === undefined ? ARCHIVE_DEFAULT : articlesFolder(raw);
 }
 
+/** What the archive reads of the settings. */
+export interface ArchiveSettings {
+    libraryArchiveFolder?: string;
+    libraryArchiveMove?: boolean;
+}
+
+/**
+ * Whether archiving also moves the file (#909): the toggle once you set it; before, on — unless the
+ * folder was emptied, which turned the archive off (#865) and now means *mark only*. Nothing changes
+ * at an upgrade.
+ */
+export function archiveMoves(settings: ArchiveSettings | undefined): boolean {
+    if (typeof settings?.libraryArchiveMove === "boolean") return settings.libraryArchiveMove;
+    return archiveFolderOf(settings?.libraryArchiveFolder) !== "";
+}
+
+/** Where archiving moves a file (#909): the folder while moving is on — the default when it is empty — else `""`. */
+export function archiveMovesTo(settings: ArchiveSettings | undefined): string {
+    if (!archiveMoves(settings)) return "";
+    return archiveFolderOf(settings?.libraryArchiveFolder) || ARCHIVE_DEFAULT;
+}
+
 /** The Library's folders, each of which must be its own (FR-3, FR-4). */
 export type LibraryFolder = "bookNotes" | "articles" | "dictionaries" | "archive";
 export const LIBRARY_FOLDERS: readonly LibraryFolder[] = ["bookNotes", "articles", "dictionaries", "archive"];

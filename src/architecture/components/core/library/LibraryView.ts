@@ -61,7 +61,7 @@ import { openShelfItem, type OpenAt } from "./libraryOpen";
 import { articlesFolderOf, gatherArticles, gatherShelf, type Shelf } from "./libraryShelf";
 import { folderClashText } from "./libraryFolders";
 import { renderCabinet, type ArchiveLine } from "./libraryArchive";
-import { archivable, archiveFolderOf, archivedMatches, normalizeArchiveRecords, type ArchiveRecord, type Drawer } from "application/library/archive";
+import { archivable, archiveFolderOf, archiveMovesTo, archivedMatches, normalizeArchiveRecords, type ArchiveRecord, type Drawer } from "application/library/archive";
 import { archiveItem, realArchivePort, restoreRecord, returnItem, type ArchiveHost, type ArchivePort } from "architecture/plugin/library/archiveWrites";
 import { undoBatch } from "architecture/plugin/writes/undoNotice";
 import { MOTION, fly } from "architecture/components/core/reader/readerMotion";
@@ -790,7 +790,7 @@ export class LibraryView extends ItemView {
     private dragHooks(): DragHooks {
         return {
             canDrop: (item, bay) => {
-                if (bay === this.cabinet) return archivable(item) && this.archiveFolder() !== "";
+                if (bay === this.cabinet) return archivable(item);
                 const target = this.bayTargets.get(bay);
                 return Boolean(target && canMoveTo(item, target));
             },
@@ -815,7 +815,7 @@ export class LibraryView extends ItemView {
             ...(movable ? { move: () => this.moveChoices(item) } : {}),
             choose: (target) => void this.moveBook(item, target),
             ...(item.kind !== "path" && item.file ? { file: this.fileActions(item.file) } : {}),
-            ...(archivable(item) && this.archiveFolder() ? { archive: () => void this.archiveBook(item, this.faceOf(item.id)) } : {}),
+            ...(archivable(item) ? { archive: () => void this.archiveBook(item, this.faceOf(item.id)) } : {}),
         });
     }
 
@@ -841,7 +841,7 @@ export class LibraryView extends ItemView {
 
     // ── the archive (#865) ───────────────────────────────────────────────────
 
-    /** The archive's folder, as the setting holds it; `""` while the archive is off. */
+    /** The archive's folder, as the setting holds it — what lies in it is archived, moving on or off (#909); `""` when emptied. */
     private archiveFolder(): string {
         return archiveFolderOf(this.plugin?.settings?.libraryArchiveFolder);
     }
@@ -893,9 +893,10 @@ export class LibraryView extends ItemView {
      * line beside it with Undo. A failure says so there, and nothing has moved.
      */
     private async archiveBook(item: ShelfItem, from: HTMLElement | null): Promise<void> {
-        const folder = this.archiveFolder();
+        // Moved into the folder while moving is on; marked where it is otherwise (#909).
+        const folder = archiveMovesTo(this.plugin?.settings);
         const host = this.archiveHost();
-        if (!folder || !host || !archivable(item)) return;
+        if (!host || !archivable(item)) return;
         const start = from?.getBoundingClientRect?.() ?? null;
         const ghost = from && start && start.width > 0 && motionWelcome(from) ? (from.cloneNode(true) as HTMLElement) : null;
         let move: Awaited<ReturnType<typeof archiveItem>>;
@@ -908,8 +909,10 @@ export class LibraryView extends ItemView {
             return;
         }
         this.shelf.items = this.shelf.items.filter((candidate) => candidate.id !== item.id);
-        this.shelf.archived = [...this.shelf.archived, { ...item, id: move.to, file: move.to, ...(item.kind === "article" ? { note: move.to } : {}) }];
-        this.archiveLine = { text: t("shelf_archived", item.title), until: Date.now() + UNDO_LINE_MS, ...(move.batch ? { batch: move.batch } : {}) };
+        this.shelf.archived = [...this.shelf.archived, { ...item, id: move.to, file: move.to, details: { ...item.details, archived: true }, ...(item.kind === "article" ? { note: move.to } : {}) }];
+        // A file that stayed where it was: the line says where, so it is never looked for in the archive folder.
+        const stayed = move.to === item.file ? ` ${t("shelf_archived_stayed", move.to.includes("/") ? `${move.to.slice(0, move.to.lastIndexOf("/"))}/` : t("shelf_archive_vault_root"))}` : "";
+        this.archiveLine = { text: `${t("shelf_archived", item.title)}${stayed}`, until: Date.now() + UNDO_LINE_MS, ...(move.batch ? { batch: move.batch } : {}) };
         if (this.body) flipMove(this.body, () => this.render());
         else this.render();
         this.intoCabinet(start, ghost);
@@ -943,7 +946,7 @@ export class LibraryView extends ItemView {
         if (!host) return;
         let move: Awaited<ReturnType<typeof returnItem>>;
         try {
-            move = await returnItem(item, articlesFolderOf(this.plugin), this.archivePort(), host);
+            move = await returnItem(item, articlesFolderOf(this.plugin), this.archivePort(), host, this.archiveFolder());
         } catch (error) {
             log.error(`[Library] could not return ${item.id}: ${String(error)}`);
             this.drawerLine = { text: t("shelf_archive_return_failed"), until: Date.now() + UNDO_LINE_MS, failed: true };
@@ -997,7 +1000,6 @@ export class LibraryView extends ItemView {
 
     /** *N more in the archive* under the bar while a search finds something put away (#865 FR-14). */
     private renderArchiveMatches(host: HTMLElement, scope: Component): void {
-        if (!this.archiveFolder()) return;
         const { count, first } = archivedMatches(this.shelf.archived, this.search);
         if (count === 0 || !first) return;
         const line = host.createDiv({ cls: c("shelf-archive-more"), attr: { role: "status" } });
@@ -1015,10 +1017,6 @@ export class LibraryView extends ItemView {
     private renderArchive(host: HTMLElement, scope: Component, hooks: DragHooks | null): void {
         this.cabinet = null;
         const folder = this.archiveFolder();
-        if (!folder) {
-            this.drawer = null;
-            return;
-        }
         const line = (which: "archiveLine" | "drawerLine"): ArchiveLine | null => {
             const kept = this[which];
             if (!kept || kept.until < Date.now()) {
@@ -1538,7 +1536,7 @@ export class LibraryView extends ItemView {
             notebook: item.file ? () => this.openNotebook(item.file!) : undefined,
             cite: item.file && item.kind !== "path" ? (from) => this.citeBook(item, from) : undefined,
             share: item.file && item.format === "pdf" && item.kind !== "path" ? this.shareDoorFor(item.file) : undefined,
-            archive: archivable(item) && this.archiveFolder() ? () => {
+            archive: archivable(item) ? () => {
                 this.closeDetail();
                 void this.archiveBook(item, this.faceOf(item.id));
             } : undefined,

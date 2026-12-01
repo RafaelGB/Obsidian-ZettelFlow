@@ -3073,6 +3073,7 @@ export default {
     shelf_archive_drawer_empty: 'empty',
     shelf_archive_drop_cue: 'Drop it in the cabinet to archive it',
     shelf_archived: 'Archived “{0}”.',
+    shelf_archived_stayed: "Still in {0}.",
     shelf_archive_failed: 'It could not be archived. Nothing was moved.',
     shelf_archive_more: '{0} more in the archive',
     shelf_archive_more_one: '1 more in the archive',

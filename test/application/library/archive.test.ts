@@ -3,6 +3,8 @@ import {
     ARCHIVE_DEFAULT,
     archivable,
     archiveFolderOf,
+    archiveMoves,
+    archiveMovesTo,
     archiveTarget,
     bookLinkResolver,
     archivedMatches,
@@ -26,6 +28,22 @@ describe("the archive folder (#865 FR-1, FR-2)", () => {
         expect(archiveFolderOf(undefined)).toBe(ARCHIVE_DEFAULT);
         expect(archiveFolderOf("")).toBe("");
         expect(archiveFolderOf(" /Put away/ ")).toBe("Put away");
+    });
+});
+
+describe("moving archived files is an option (#909 AC-8, AC-9)", () => {
+    it("reads on for a folder set or never touched, off for one emptied, and the toggle once set", () => {
+        expect(archiveMoves({})).toBe(true);
+        expect(archiveMoves({ libraryArchiveFolder: "Put away" })).toBe(true);
+        expect(archiveMoves({ libraryArchiveFolder: "" })).toBe(false);
+        expect(archiveMoves({ libraryArchiveFolder: "Put away", libraryArchiveMove: false })).toBe(false);
+        expect(archiveMoves({ libraryArchiveFolder: "", libraryArchiveMove: true })).toBe(true);
+    });
+    it("moves into the folder while on — the default one when it was emptied — and nowhere while off", () => {
+        expect(archiveMovesTo({})).toBe(ARCHIVE_DEFAULT);
+        expect(archiveMovesTo({ libraryArchiveFolder: "Put away" })).toBe("Put away");
+        expect(archiveMovesTo({ libraryArchiveFolder: "", libraryArchiveMove: true })).toBe(ARCHIVE_DEFAULT);
+        expect(archiveMovesTo({ libraryArchiveFolder: "Put away", libraryArchiveMove: false })).toBe("");
     });
 });
 

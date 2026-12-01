@@ -95,17 +95,18 @@ describe("the cabinet at the end of the stacks (#865 FR-13, FR-15, AC-2, AC-13)"
         expect(content.oneByClass("shelf-archive-folder").textContent).toBe("In Library archive/");
     });
 
-    it("says nothing is put away yet, and is gone while the archive is off (AC-10)", async () => {
+    it("says nothing is put away yet (AC-10)", async () => {
         const empty = mount({ libraryArchive: {} }, []);
         await empty.view.onOpen();
         expect(empty.content.oneByClass("shelf-archive-count").textContent).toBe("1 thing put away.");
+    });
+
+    it("with the folder emptied, is still there: it marks, and moves nothing (#909 AC-9)", async () => {
         const off = mount({ libraryArchiveFolder: "" });
         await off.view.onOpen();
-        expect(off.content.byClass("shelf-cabinet")).toHaveLength(0);
-        // Off, the archive folder is an ordinary folder: what is in it stands on the shelves again.
-        expect(ids(off.content)).toContain(OLD);
+        expect(off.content.byClass("shelf-cabinet")).toHaveLength(1);
         book(off.content, BOOK).oneByClass("shelf-more").click();
-        expect(Menu.last!.items.map((item) => item.title)).not.toContain("Archive");
+        expect(Menu.last!.items.map((item) => item.title)).toContain("Archive");
     });
 });
 
@@ -183,6 +184,22 @@ describe("the doors to the archive (#865 FR-16, FR-18, AC-8, AC-12)", () => {
         line.oneByClass("shelf-message-undo").click();
         await flush();
         expect(undo).toHaveBeenCalledTimes(1);
+    });
+
+    it("with moving off, marks it and leaves the file where it is — and the line says where (#909 AC-2, AC-12)", async () => {
+        const { view, content, moves, marks, host } = mount({ libraryArchiveMove: false });
+        await view.onOpen();
+        book(content, PAPER).oneByClass("shelf-more").click();
+        Menu.last!.item("Archive").click();
+        await flush();
+        expect(moves).toEqual([]);
+        expect(marks).toEqual([[PAPER, true]]);
+        expect(host.settings.libraryArchive[PAPER]).toBeUndefined();
+        expect(ids(content)).not.toContain(PAPER);
+        expect(drawers(content)[1]).toBe("Papers1 item");
+        const line = content.oneByClass("shelf-archive-side").oneByClass("shelf-archive-line");
+        expect(line.textContent).toContain("Archived “Field Notes on Rivers”. Still in Books/Tech/.");
+        expect(line.byClass("shelf-message-undo")).toHaveLength(1);
     });
 
     it("the detail archives it too", async () => {

@@ -3072,6 +3072,7 @@ export default {
     shelf_archive_drawer_empty: 'vacío',
     shelf_archive_drop_cue: 'Suéltalo en el archivador para archivarlo',
     shelf_archived: 'Archivado «{0}».',
+    shelf_archived_stayed: "Sigue en {0}.",
     shelf_archive_failed: 'No se ha podido archivar. No se ha movido nada.',
     shelf_archive_more: '{0} más en el archivo',
     shelf_archive_more_one: '1 más en el archivo',

@@ -202,10 +202,16 @@ export interface ZettelFlowSettings {
     libraryShelves?: string[];
     /**
      * The Library's archive (#865): the folder what you put away is moved into — its own, never one of
-     * the Library's other folders, nor inside or around one. `Library archive` until you choose; empty
-     * turns the archive off. Read through `archiveFolderOf()`.
+     * the Library's other folders, nor inside or around one. `Library archive` until you choose. What
+     * lies in it is archived, whether moving is on or off. Read through `archiveFolderOf()`.
      */
     libraryArchiveFolder?: string;
+    /**
+     * Whether archiving also moves the file into the archive folder (#909); off, it is only marked
+     * `archived: true` where it is. Unset reads as on — off when the folder was emptied. Read through
+     * `archiveMoves()`.
+     */
+    libraryArchiveMove?: boolean;
     /**
      * Where each archived thing came from and when it was put away (#865 FR-10), by its path in the
      * archive. Mechanical, written only by archiving, returning and their undo. Read through

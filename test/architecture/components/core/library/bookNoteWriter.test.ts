@@ -159,4 +159,13 @@ describe("an article's status, in its own frontmatter (#744 FR-4, AC-5)", () => 
         expect(none.batch).toBeUndefined();
         expect(fake.calls.process).toHaveLength(1);
     });
+
+    it("puts it away in its own frontmatter, and takes the key away on return (#909 AC-1)", async () => {
+        const fake = fakeNoteVault();
+        const clip = fake.put("Clippings/a.md", `---\nsource: "https://a.org"\n---\nText.\n`);
+        await editArticle(clip, { archived: true });
+        expect(fake.frontmatter(clip.path)).toEqual({ source: "https://a.org", archived: true });
+        await editArticle(clip, { archived: null });
+        expect(fake.frontmatter(clip.path)).toEqual({ source: "https://a.org" });
+    });
 });

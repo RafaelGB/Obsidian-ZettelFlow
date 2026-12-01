@@ -117,6 +117,14 @@ describe("its first write (#743 FR-5, FR-6)", () => {
         );
     });
 
+    it("is made archived, as a property Obsidian reads as a checkbox (#909 AC-1)", () => {
+        const fields = bookNoteFields("Philosophy/a.epub", { title: "A" }, { archived: true });
+        expect(fields).toEqual({ book: "[[Philosophy/a.epub]]", title: "A", archived: true });
+        expect(bookNoteMarkdown(fields).split("\n")).toContain("archived: true");
+        expect(readBookNote({ archived: true }).archived).toBe(true);
+        expect(readBookNote({ archived: "yes" }).archived).toBeUndefined();
+    });
+
     it("names the note after the book, safely, at a free path", () => {
         expect(bookNoteFileName('Why? A "study" of #tags: [x] / y | z ^')).toBe("Why A study of tags x y z");
         expect(bookNoteFileName("...")).toBe("Book");

@@ -36,7 +36,7 @@ import {
     type ShelfNote,
     type ShelfTarget,
 } from "application/library/shelves";
-import { applyShelfWrites, realShelfWritePort, type ShelfStep, type ShelfWritePort } from "./libraryShelfWrites";
+import { applyShelfWrites, realShelfWritePort, type ShelfStep, type ShelfWriteContext, type ShelfWritePort } from "./libraryShelfWrites";
 import { statusOnOpen } from "application/library/bookNote";
 import { bookMenu, nameField, ownMark, reservedShelfNames, shelfMenu, type BookFileActions, type MoveChoice } from "./libraryShelves";
 import { EdgeScroller, draggable, dropTarget, type DragHooks } from "./libraryDrag";
@@ -725,13 +725,7 @@ export class LibraryView extends ItemView {
         let result: Awaited<ReturnType<typeof applyShelfWrites>> = { batch: undefined, written: [] };
         try {
             if (steps.length > 0) {
-                result = await applyShelfWrites(steps, this.shelfPort(), {
-                    folder: () => this.plugin?.settings?.bookNotesFolder || "Library",
-                    declared: (item) => async () => {
-                        const file = item.file ? this.app.vault.getAbstractFileByPath(item.file) : null;
-                        return file instanceof TFile ? declaredMetadata(this.app, file) : {};
-                    },
-                }, said);
+                result = await applyShelfWrites(steps, this.shelfPort(), this.noteContext(), said);
             }
         } catch (error) {
             log.error(`[Library] could not change the shelf: ${String(error)}`);
@@ -852,8 +846,27 @@ export class LibraryView extends ItemView {
         return archiveFolderOf(this.plugin?.settings?.libraryArchiveFolder);
     }
 
+    /** Where a book's note is made, and what its file declares — for a shelf change and for the archive. */
+    private noteContext(): ShelfWriteContext {
+        return {
+            folder: () => this.plugin?.settings?.bookNotesFolder || "Library",
+            declared: (item) => async () => {
+                const file = item.file ? this.app.vault.getAbstractFileByPath(item.file) : null;
+                return file instanceof TFile ? declaredMetadata(this.app, file) : {};
+            },
+        };
+    }
+
+    /** The archive's moves, and its mark (#909) written by the book note's own writer — in the archive's batch. */
     private archivePort(): ArchivePort {
-        return this.deps.archive?.port ?? realArchivePort;
+        return (
+            this.deps.archive?.port ?? {
+                ...realArchivePort,
+                mark: async (item, archived) => {
+                    await applyShelfWrites([{ kind: "move", item, change: { archived: archived ? true : null } }], this.shelfPort(), this.noteContext(), item.title);
+                },
+            }
+        );
     }
 
     private archiveHost(): ArchiveHost | null {

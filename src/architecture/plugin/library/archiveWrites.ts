@@ -9,7 +9,9 @@ import type { ShelfItem } from "application/library/shelf";
 
 /**
  * **The archive, written** (#865) — every archive, return and move of the archive is **one recorded
- * batch**, taken back by one Undo. The file is moved through `FileService.moveFile`, never changed;
+ * batch**, taken back by one Undo. Archiving marks it `archived: true` (#909) — on its book's note,
+ * made when it has none, or an article's own frontmatter — and moves the file only when there is a
+ * folder to move it to. The file is moved through `FileService.moveFile`, never changed;
  * a book's note is touched only when its `book` link no longer finds the book (FR-24), through
  * `FrontmatterService`, in the same batch. Where each thing came from is plugin data, written after
  * the move — a failed move remembers nothing.
@@ -24,9 +26,14 @@ export interface ArchivePort {
     move(file: TFile, to: string): Promise<void>;
     /** Make the note at `note` link to the book at `to`, when its link no longer finds it. */
     relink(note: string, to: string): Promise<void>;
+    /** Write `archived: true` for an item, or take it away (#909): its note, made when it has none. */
+    mark(item: ShelfItem, archived: boolean): Promise<void>;
 }
 
-export const realArchivePort: ArchivePort = {
+/** The archive's moves, as the vault makes them; marking needs the Library's own writer, so it is added by it. */
+export type MovePort = Omit<ArchivePort, "mark">;
+
+export const realArchivePort: MovePort = {
     file: (path) => {
         const file = ObsidianApi.vault().getAbstractFileByPath(path);
         return file instanceof TFile ? file : null;
@@ -73,7 +80,7 @@ export interface ArchiveMove {
     record?: ArchiveRecord;
 }
 
-async function ensureFolder(port: ArchivePort, folder: string): Promise<void> {
+async function ensureFolder(port: MovePort, folder: string): Promise<void> {
     if (!folder || port.folderExists(folder)) return;
     await port.createFolder(folder);
 }
@@ -82,7 +89,7 @@ async function ensureFolder(port: ArchivePort, folder: string): Promise<void> {
  * Move one file, and keep its book note pointing at it. Only the move can fail the archive: a link that
  * could not be rewritten is said in the log, and the file has moved.
  */
-async function moveWithNote(port: ArchivePort, item: Pick<ShelfItem, "kind" | "note">, file: TFile, to: string): Promise<void> {
+async function moveWithNote(port: MovePort, item: Pick<ShelfItem, "kind" | "note">, file: TFile, to: string): Promise<void> {
     await port.move(file, to);
     if (!item.note || item.kind === "article") return;
     try {
@@ -115,14 +122,20 @@ export async function restoreRecord(path: string, record: ArchiveRecord, host: A
 export async function archiveItem(item: ShelfItem, archive: string, port: ArchivePort, host: ArchiveHost, now = Date.now()): Promise<ArchiveMove> {
     const from = item.file;
     const file = from ? port.file(from) : null;
-    if (!from || !file || !archive || item.kind === "path") throw new Error(`[Library] cannot archive ${item.id}`);
-    const to = archiveTarget(from, archive, (path) => port.exists(path));
+    if (!from || !file || item.kind === "path") throw new Error(`[Library] cannot archive ${item.id}`);
+    // No folder to move it to (#909): it stays where it is, and only its note says it is archived.
+    const to = archive ? archiveTarget(from, archive, (path) => port.exists(path)) : from;
     let batch: string | undefined;
     await withWriteBatch({ kind: "manual", ref: "library-archive", label: from }, async () => {
         batch = currentWriteBatch();
-        await ensureFolder(port, archive);
-        await moveWithNote(port, item, file, to);
+        if (to !== from) {
+            await ensureFolder(port, archive);
+            await moveWithNote(port, item, file, to);
+        }
+        // After the move: a note made now links the book where it is.
+        await port.mark({ ...item, file: to, ...(item.kind === "article" ? { note: to } : {}) }, true);
     });
+    if (to === from) return { batch, to };
     await saveRecords(host, (records) => {
         records[to] = { from, at: now };
     });
@@ -153,7 +166,7 @@ export async function returnItem(item: ShelfItem, articles: string, port: Archiv
  * *Move them* (FR-5): every archived item from the old archive folder into the new one, as one batch,
  * each keeping where it came from. Returns the batch. A failure stops the batch where it is.
  */
-export async function moveArchive(items: readonly ShelfItem[], to: string, port: ArchivePort, host: ArchiveHost): Promise<string | undefined> {
+export async function moveArchive(items: readonly ShelfItem[], to: string, port: MovePort, host: ArchiveHost): Promise<string | undefined> {
     // Read before the moves: the rename follow may re-key or drop them while they happen.
     const known = normalizeArchiveRecords(host.settings.libraryArchive);
     const moves: { from: string; to: string }[] = [];

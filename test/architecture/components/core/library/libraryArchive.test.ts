@@ -51,6 +51,8 @@ function mount(settings: Record<string, unknown> = {}, extraSources: string[] = 
         },
     };
     const moves: [string, string][] = [];
+    /** What the archive marked `archived` (#909). */
+    const marks: [string, boolean][] = [];
     const port: ArchivePort = {
         file: (path) => (paths.has(path) ? file(path) : null),
         folderExists: (path) => [...paths].some((p) => p.startsWith(`${path}/`)),
@@ -62,6 +64,9 @@ function mount(settings: Record<string, unknown> = {}, extraSources: string[] = 
             moves.push([f.path, to]);
         },
         relink: async () => undefined,
+        mark: async (item, archived) => {
+            marks.push([item.file ?? "", archived]);
+        },
     };
     const undo = jest.fn(async () => undefined);
     const content = new DomNode();
@@ -70,7 +75,7 @@ function mount(settings: Record<string, unknown> = {}, extraSources: string[] = 
         saveSettings: jest.fn(async () => undefined),
     };
     const view = new LibraryView(new WorkspaceLeaf(app, content), host as never, { details: { suggest: () => undefined }, archive: { port, undo } });
-    return { view, content, host, moves, undo, paths };
+    return { view, content, host, moves, marks, undo, paths };
 }
 
 const ids = (content: DomNode) => content.byClass("shelf-book").map((el) => el.attrs["data-shelf-id"]);
